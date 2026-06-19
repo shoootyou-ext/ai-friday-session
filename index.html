@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>You (Probably) Don't Need an Agent</title>
+
+    <!-- Fonts: JetBrains Mono from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===========================================
+           CSS CUSTOM PROPERTIES (THEME)
+           Terminal Green — Developer-focused aesthetic
+           =========================================== */
+        :root {
+            /* Colors — GitHub dark + terminal green */
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --text-primary: #c9d1d9;
+            --text-secondary: #8b949e;
+            --accent: #39d353;
+            --accent-dim: #238636;
+            --accent-glow: rgba(57, 211, 83, 0.3);
+            --border: #30363d;
+            --stage-bg: #0d1117;
+            --slide-bg: #0d1117;
+
+            /* Typography — monospace only, authored at 1920×1080 */
+            --font-mono: 'JetBrains Mono', monospace;
+            --title-size: 96px;
+            --subtitle-size: 32px;
+            --heading-size: 64px;
+            --subheading-size: 40px;
+            --body-size: 28px;
+            --small-size: 24px;
+
+            /* Spacing — authored at 1920×1080 */
+            --slide-padding: 80px;
+            --content-gap: 32px;
+
+            /* Animation */
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --duration-normal: 0.5s;
+        }
+
+        /* ===========================================
+           BASE STYLES
+           =========================================== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font-mono);
+            color: var(--text-primary);
+            background: var(--bg-primary);
+            overflow: hidden;
+        }
+
+        /* ===========================================
+           VIEWPORT BASE CSS (MANDATORY)
+           Fixed 16:9 stage — slides authored at 1920×1080
+           =========================================== */
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        .deck-stage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            transform-origin: 0 0;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            display: block;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide.active,
+        .slide.visible {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+
+        img,
+        video,
+        canvas,
+        svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        @media print {
+            html,
+            body {
+                width: 1920px;
+                height: auto;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-viewport {
+                position: static;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-stage {
+                position: static;
+                width: auto;
+                height: auto;
+                transform: none !important;
+                background: none;
+            }
+
+            .slide {
+                position: relative;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+                width: 1920px;
+                height: 1080px;
+                break-after: page;
+                page-break-after: always;
+            }
+
+            .slide:last-child {
+                break-after: auto;
+                page-break-after: auto;
+            }
+
+            .deck-controls,
+            .slide-number,
+            .edit-hotzone,
+            .edit-toggle {
+                display: none !important;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+        }
+
+        /* ===========================================
+           SLIDE LAYOUT SYSTEM
+           =========================================== */
+        .slide-content {
+            padding: var(--slide-padding);
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Title Slide */
+        .title-slide .slide-content {
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .title-slide h1 {
+            font-size: var(--title-size);
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 24px;
+            color: var(--accent);
+        }
+
+        .title-slide .subtitle {
+            font-size: var(--subtitle-size);
+            font-weight: 400;
+            color: var(--text-secondary);
+            margin: 0;
+        }
+
+        /* Standard Content Slides */
+        h2 {
+            font-size: var(--heading-size);
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 48px;
+            line-height: 1.2;
+        }
+
+        h3 {
+            font-size: var(--subheading-size);
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 32px;
+            line-height: 1.3;
+        }
+
+        p {
+            font-size: var(--body-size);
+            line-height: 1.6;
+            color: var(--text-primary);
+            margin-bottom: 24px;
+        }
+
+        ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        li {
+            font-size: var(--body-size);
+            line-height: 1.6;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            padding-left: 40px;
+            position: relative;
+        }
+
+        li::before {
+            content: '>';
+            position: absolute;
+            left: 0;
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        /* Code/Terminal styling */
+        code, .code {
+            font-family: var(--font-mono);
+            color: var(--accent);
+            background: var(--bg-secondary);
+            padding: 4px 12px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+        }
+
+        /* Scan lines effect */
+        .slide::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 0, 0, 0.03) 2px,
+                rgba(0, 0, 0, 0.03) 4px
+            );
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        /* Terminal prompt decoration */
+        .prompt {
+            display: inline-block;
+            color: var(--accent);
+            margin-right: 12px;
+            font-weight: 700;
+        }
+
+        /* Ladder/Framework visuals */
+        .ladder {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            margin-top: 40px;
+        }
+
+        .rung {
+            display: flex;
+            align-items: center;
+            gap: 32px;
+            padding: 24px 32px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border);
+            border-left: 6px solid var(--accent);
+            border-radius: 4px;
+        }
+
+        .rung-number {
+            font-size: 48px;
+            font-weight: 700;
+            color: var(--accent);
+            min-width: 80px;
+        }
+
+        .rung-content {
+            flex: 1;
+        }
+
+        .rung-title {
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .rung-desc {
+            font-size: 24px;
+            color: var(--text-secondary);
+            margin: 0;
+        }
+
+        /* Table styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 40px;
+            font-size: var(--body-size);
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 20px 24px;
+            text-align: left;
+            font-weight: 700;
+            color: var(--accent);
+            border: 1px solid var(--border);
+        }
+
+        td {
+            padding: 20px 24px;
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            vertical-align: top;
+        }
+
+        tr:nth-child(even) {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* Red flag styling */
+        .red-flag {
+            color: #f85149;
+            font-weight: 600;
+        }
+
+        /* Emphasize key phrases */
+        .highlight {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Quote/Statement slides */
+        .statement {
+            font-size: 56px;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--text-primary);
+            text-align: center;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .statement .accent-text {
+            color: var(--accent);
+        }
+
+        /* Flow diagram elements */
+        .flow {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            margin-top: 60px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .flow-box {
+            padding: 20px 32px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent);
+            border-radius: 4px;
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-primary);
+            min-width: 200px;
+            text-align: center;
+        }
+
+        .flow-arrow {
+            font-size: 40px;
+            color: var(--accent);
+        }
+
+        /* Slide number indicator */
+        .slide-number {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            font-size: 20px;
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+            z-index: 1000;
+            opacity: 0.6;
+        }
+
+        /* ===========================================
+           ANIMATIONS
+           =========================================== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity var(--duration-normal) var(--ease-out-expo),
+                        transform var(--duration-normal) var(--ease-out-expo);
+        }
+
+        .slide.visible .reveal {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Staggered reveal */
+        .reveal:nth-child(1) { transition-delay: 0.1s; }
+        .reveal:nth-child(2) { transition-delay: 0.2s; }
+        .reveal:nth-child(3) { transition-delay: 0.3s; }
+        .reveal:nth-child(4) { transition-delay: 0.4s; }
+        .reveal:nth-child(5) { transition-delay: 0.5s; }
+        .reveal:nth-child(6) { transition-delay: 0.6s; }
+
+        /* Blinking cursor effect */
+        .cursor {
+            display: inline-block;
+            width: 12px;
+            height: 1.1em;
+            background: var(--accent);
+            margin-left: 4px;
+            animation: blink 1s step-end infinite;
+            vertical-align: text-bottom;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        /* ===========================================
+           INLINE EDITING
+           =========================================== */
+        .edit-hotzone {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 80px;
+            height: 80px;
+            z-index: 10000;
+            cursor: pointer;
+        }
+
+        .edit-toggle {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            padding: 12px 18px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent);
+            border-radius: 4px;
+            color: var(--accent);
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            z-index: 10001;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, background 0.2s ease;
+        }
+
+        .edit-toggle.show,
+        .edit-toggle.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .edit-toggle:hover {
+            background: var(--accent-dim);
+            color: var(--text-primary);
+        }
+
+        .edit-toggle.active {
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+
+        [contenteditable="true"] {
+            outline: 2px dashed var(--accent);
+            outline-offset: 4px;
+            cursor: text;
+        }
+
+        [contenteditable="true"]:focus {
+            outline-color: var(--accent);
+            background: rgba(57, 211, 83, 0.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="edit-hotzone"></div>
+    <button class="edit-toggle" id="editToggle" title="Edit mode (E)">✏️ EDIT</button>
+    <div class="slide-number" id="slideNumber"></div>
+
+    <div class="deck-viewport">
+        <main class="deck-stage" id="deckStage">
+
+            <!-- Slide 1: Title -->
+            <section class="slide title-slide active">
+                <div class="slide-content">
+                    <h1 class="reveal">You (Probably) Don't Need an Agent<span class="cursor"></span></h1>
+                    <p class="subtitle reveal">Choosing the right level: Tool → Skill → Agent → Multi-agent</p>
+                </div>
+            </section>
+            <!-- Presenter note: Opening slide. Set the tone: technical, confident, a bit provocative. The cursor animation reinforces the developer aesthetic. -->
+
+            <!-- Slide 2: Hook — The Sledgehammer -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> The Sledgehammer Problem</h2>
+                    <p class="reveal" style="font-size: 36px; margin-bottom: 60px;">We've all used a sledgehammer to hang a picture.</p>
+                    <ul>
+                        <li class="reveal">An autonomous "agent" built to answer "are we open right now?" — it was a calendar lookup.</li>
+                        <li class="reveal">An "agent" to post a chat message when a build breaks — it was a webhook.</li>
+                        <li class="reveal">A multi-agent system to rename files by date — a 3-line script already did it.</li>
+                    </ul>
+                    <p class="reveal" style="font-size: 36px; margin-top: 60px; color: var(--accent);">We keep reaching for the sledgehammer.</p>
+                </div>
+            </section>
+            <!-- Presenter note: Three concrete examples, no jargon, no stats. Land the metaphor. Pause after the third example. -->
+
+            <!-- Slide 3: Tension — The Level Problem -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> The Level Problem</h2>
+                    <div class="statement reveal">
+                        We conflate <span class="accent-text">"AI"</span> with <span class="accent-text">"agent"</span>.<br>
+                        There are levels.<br>
+                        We jump to the top level.
+                    </div>
+                    <p class="reveal" style="font-size: 32px; margin-top: 60px; color: var(--text-secondary); text-align: center;">Wrong level = slower, costlier, harder to debug — every time.</p>
+                </div>
+            </section>
+            <!-- Presenter note: Set up the framework. This is the core tension. Short and direct. -->
+
+            <!-- Slide 4: The Levels -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> The Levels</h2>
+                    <div class="ladder">
+                        <div class="rung reveal">
+                            <div class="rung-number">1</div>
+                            <div class="rung-content">
+                                <div class="rung-title">Tool</div>
+                                <div class="rung-desc">A function the model calls; executes a deterministic action.</div>
+                            </div>
+                        </div>
+                        <div class="rung reveal">
+                            <div class="rung-number">2</div>
+                            <div class="rung-content">
+                                <div class="rung-title">Skill</div>
+                                <div class="rung-desc">Packaged know-how the model loads on demand; informs, no autonomy.</div>
+                            </div>
+                        </div>
+                        <div class="rung reveal">
+                            <div class="rung-number">3</div>
+                            <div class="rung-content">
+                                <div class="rung-title">Agent</div>
+                                <div class="rung-desc">Runs an <em>agentic loop</em> (reason → act → observe) — decides the next step.</div>
+                            </div>
+                        </div>
+                        <div class="rung reveal">
+                            <div class="rung-number">4</div>
+                            <div class="rung-content">
+                                <div class="rung-title">Multi-agent</div>
+                                <div class="rung-desc">Specialized agents coordinating; a director delegates.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- Presenter note: The core framework. Let each level settle before moving on. Ascending autonomy, ascending cost/risk. -->
+
+            <!-- Slide 5: Where People Jump -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Where We Jump</h2>
+                    <div class="statement reveal">
+                        Level <span class="accent-text">1</span> problem.<br>
+                        Level <span class="accent-text">4</span> solution.<br>
+                        <span style="color: var(--text-secondary); font-size: 44px;">Skip 2 and 3 entirely.</span>
+                    </div>
+                </div>
+            </section>
+            <!-- Presenter note: Visualize the jump. This is the pattern we're debugging. -->
+
+            <!-- Slide 6: Failure Mode 1 -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Failure Mode 1</h2>
+                    <h3 class="reveal">A Tool Dressed as an Agent</h3>
+                    <p class="reveal" style="font-size: 36px; margin-bottom: 40px;">It does one thing. Every time. The same thing.</p>
+                    <ul>
+                        <li class="reveal">Slow — autonomy overhead for zero decision-making.</li>
+                        <li class="reveal">Costly — LLM calls for what should be a function.</li>
+                        <li class="reveal">Brittle — non-deterministic output for deterministic work.</li>
+                    </ul>
+                    <p class="reveal" style="font-size: 32px; margin-top: 60px; color: var(--text-secondary);">If it always does the same action, it's a tool. Call it.</p>
+                </div>
+            </section>
+            <!-- Presenter note: First failure mode. Qualitative only. No made-up numbers. Real symptoms. -->
+
+            <!-- Slide 7: Failure Mode 2 -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Failure Mode 2</h2>
+                    <h3 class="reveal">An Agent Dressed as a Skill</h3>
+                    <p class="reveal" style="font-size: 36px; margin-bottom: 40px;">An autonomous agent built for what is really reusable know-how / a fixed recipe.</p>
+                    <ul>
+                        <li class="reveal">Non-deterministic — can't reliably reproduce the same path.</li>
+                        <li class="reveal">Hard to debug — no clear control flow, just vibes.</li>
+                        <li class="reveal">Wasteful — autonomy for a script that never branches.</li>
+                    </ul>
+                    <p class="reveal" style="font-size: 32px; margin-top: 60px; color: var(--text-secondary);">If it's really a fixed recipe with no real decisions, it's a skill. Load it inline.</p>
+                </div>
+            </section>
+            <!-- Presenter note: Second failure mode. The "decides" is doing quotes work here. This is a procedural disguised as autonomous. -->
+
+            <!-- Slide 8: Failure Mode 3 -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Failure Mode 3</h2>
+                    <h3 class="reveal">A Multi-agent System Dressed as a Mega-Prompt</h3>
+                    <p class="reveal" style="font-size: 36px; margin-bottom: 40px;">One giant prompt doing research + writing + reviewing + formatting.</p>
+                    <ul>
+                        <li class="reveal">Context bleed — every concern tangled into one thread.</li>
+                        <li class="reveal">No parallelism — sequential when work could be concurrent.</li>
+                        <li class="reveal">Debugging chaos — can't isolate which part failed.</li>
+                    </ul>
+                    <p class="reveal" style="font-size: 32px; margin-top: 60px; color: var(--text-secondary);">If it's doing multiple domains, split it. Specialize.</p>
+                </div>
+            </section>
+            <!-- Presenter note: Third failure mode. The monolith. This is where multi-agent systems shine but people try to jam it into one prompt. -->
+
+            <!-- Slide 9: The Framework -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> The Framework</h2>
+                    <p class="reveal" style="font-size: 32px; margin-bottom: 40px;">Decision table. Start here.</p>
+                    <table class="reveal">
+                        <thead>
+                            <tr>
+                                <th>Level</th>
+                                <th>What it is</th>
+                                <th>When to use it</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Tool</strong></td>
+                                <td>A function the model calls; executes a deterministic action</td>
+                                <td>Single-purpose action (API, file, query)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Skill</strong></td>
+                                <td>Packaged know-how the model loads on demand; informs, no autonomy</td>
+                                <td>Reusable expertise/recipe you keep repeating in prompts</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Agent</strong></td>
+                                <td>Runs an <em>agentic loop</em> (reason → act → observe) — decides the next step</td>
+                                <td>Unknown path, dynamic decisions</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Multi-agent</strong></td>
+                                <td>Specialized agents coordinating; a director delegates</td>
+                                <td>Complex, multi-domain work</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <!-- Presenter note: The decision table. This is the takeaway artifact. Don't rush it. -->
+
+            <!-- Slide 10: Heuristic + Red Flags -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Heuristic + Red Flags</h2>
+                    <p class="reveal" style="font-size: 40px; margin-bottom: 60px;"><span class="highlight">Start low. Go up only when you must.</span></p>
+                    <ul>
+                        <li class="reveal"><span class="red-flag">Red flag:</span> "My agent just follows a fixed recipe — no real decisions" → It's a skill.</li>
+                        <li class="reveal"><span class="red-flag">Red flag:</span> "My skill only ever does one fixed thing." → It's a tool.</li>
+                        <li class="reveal"><span class="red-flag">Red flag:</span> "My agent is slow and I don't know why" → Simplify or decompose.</li>
+                    </ul>
+                </div>
+            </section>
+            <!-- Presenter note: The heuristic is simple. Red flags are diagnostic. These are the things to look for in your own systems. -->
+
+            <!-- Slide 11: Demo Slide (Live Screenshare Placeholder) -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Demo: Yui's Crew</h2>
+                    <p class="reveal" style="font-size: 36px; margin-bottom: 60px;">All four levels in one run.</p>
+                    <div class="flow reveal">
+                        <div class="flow-box">Topic</div>
+                        <div class="flow-arrow">→</div>
+                        <div class="flow-box">Quill<br><span style="font-size: 18px; color: var(--text-secondary);">(agent)</span></div>
+                        <div class="flow-arrow">↘</div>
+                        <div class="flow-box">storytelling<br><span style="font-size: 18px; color: var(--text-secondary);">(skill)</span></div>
+                        <div class="flow-arrow">→</div>
+                        <div class="flow-box">Bolt<br><span style="font-size: 18px; color: var(--text-secondary);">(agent)</span></div>
+                        <div class="flow-arrow">↘</div>
+                        <div class="flow-box">frontend-slides<br><span style="font-size: 18px; color: var(--text-secondary);">(skill)</span></div>
+                        <div class="flow-arrow">→</div>
+                        <div class="flow-box">save_slide<br><span style="font-size: 18px; color: var(--text-secondary);">(tool)</span></div>
+                        <div class="flow-arrow">→</div>
+                        <div class="flow-box">Deck</div>
+                    </div>
+                    <p class="reveal" style="font-size: 28px; margin-top: 80px; color: var(--text-secondary); text-align: center;">[LIVE SCREENSHARE: Show the four levels visible in one end-to-end run]</p>
+                </div>
+            </section>
+            <!-- Presenter note: This slide is a placeholder for the LIVE screenshare. Walk through the flow diagram first, then switch to the demo. -->
+
+            <!-- Slide 12: Takeaways — Full Decision Table -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Takeaways</h2>
+                    <table class="reveal" style="font-size: 24px;">
+                        <thead>
+                            <tr>
+                                <th>Level</th>
+                                <th>What it is</th>
+                                <th>When to use it</th>
+                                <th>Red flag (went too high)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Tool</strong></td>
+                                <td>a function the model calls; executes a deterministic action</td>
+                                <td>a single action (API, file, query)</td>
+                                <td class="red-flag">"my agent does this same action every time"</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Skill</strong></td>
+                                <td>packaged know-how the model loads on demand; informs, no autonomy</td>
+                                <td>reusable expertise/recipe you keep repeating in prompts</td>
+                                <td class="red-flag">"my agent just follows a fixed recipe — no real decisions"</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Agent</strong></td>
+                                <td>runs an <em>agentic loop</em> (reason → act → observe) — decides the next step</td>
+                                <td>dynamic, unknown path; real decisions</td>
+                                <td class="red-flag">"it's slow and I don't know why"</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Multi-agent</strong></td>
+                                <td>specialized agents coordinating; a director delegates</td>
+                                <td>complex, multi-domain work</td>
+                                <td class="red-flag">"one agent does everything, badly"</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="reveal" style="font-size: 32px; margin-top: 40px; text-align: center; color: var(--accent);">
+                        A tool <strong>executes</strong>. A skill <strong>informs</strong>. An agent <strong>decides</strong>. A multi-agent system <strong>coordinates</strong>.<br>
+                        tool if a function suffices · skill if you need reusable know-how · agent if you need decisions · multi-agent if you need specialization
+                    </p>
+                </div>
+            </section>
+            <!-- Presenter note: The full table with red flags. This is the Confluence-ready artifact. Take a screenshot of this if you want. -->
+
+            <!-- Slide 13: CTA / Questions -->
+            <section class="slide">
+                <div class="slide-content">
+                    <h2 class="reveal"><span class="prompt">$</span> Questions?</h2>
+                    <div class="statement reveal">
+                        <span class="accent-text">Start low.</span><br>
+                        <span class="accent-text">Go up only when you must.</span><br>
+                        <span class="accent-text">Ship systems that work.</span>
+                    </div>
+                    <p class="reveal" style="font-size: 28px; margin-top: 100px; text-align: center; color: var(--text-secondary);">
+                        <span class="cursor"></span>
+                    </p>
+                </div>
+            </section>
+            <!-- Presenter note: Close. Simple CTA. The cursor blinks. Open for questions. -->
+
+        </main>
+    </div>
+
+    <script>
+        /* ===========================================
+           SLIDE PRESENTATION CONTROLLER
+           Handles navigation, stage scaling, and editing
+           =========================================== */
+        class SlidePresentation {
+            constructor() {
+                this.slides = document.querySelectorAll('.slide');
+                this.currentSlide = 0;
+                this.stage = document.getElementById('deckStage');
+                this.slideNumberEl = document.getElementById('slideNumber');
+                this.setupStageScale();
+                this.setupKeyboardNav();
+                this.setupTouchNav();
+                this.showSlide(0);
+                this.updateSlideNumber();
+            }
+
+            // Scale the 1920×1080 stage to fit the viewport
+            setupStageScale() {
+                const scale = () => {
+                    const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+                    const x = (window.innerWidth - 1920 * factor) / 2;
+                    const y = (window.innerHeight - 1080 * factor) / 2;
+                    this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+                };
+                scale();
+                window.addEventListener('resize', scale);
+            }
+
+            // Keyboard navigation: arrows, space, page keys
+            setupKeyboardNav() {
+                document.addEventListener('keydown', (e) => {
+                    // Skip if editing text
+                    if (e.target.getAttribute('contenteditable') === 'true') return;
+                    // Skip if edit toggle (E key handled separately)
+                    if (e.key === 'e' || e.key === 'E') return;
+
+                    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+                        e.preventDefault();
+                        this.nextSlide();
+                    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                        e.preventDefault();
+                        this.prevSlide();
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        this.showSlide(0);
+                    } else if (e.key === 'End') {
+                        e.preventDefault();
+                        this.showSlide(this.slides.length - 1);
+                    }
+                });
+            }
+
+            // Touch/swipe navigation for mobile
+            setupTouchNav() {
+                let startX = 0;
+                let startY = 0;
+
+                this.stage.addEventListener('touchstart', (e) => {
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                });
+
+                this.stage.addEventListener('touchend', (e) => {
+                    const endX = e.changedTouches[0].clientX;
+                    const endY = e.changedTouches[0].clientY;
+                    const deltaX = endX - startX;
+                    const deltaY = endY - startY;
+
+                    // Horizontal swipe (threshold: 50px)
+                    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 50) {
+                        if (deltaX > 0) {
+                            this.prevSlide();
+                        } else {
+                            this.nextSlide();
+                        }
+                    }
+                });
+            }
+
+            showSlide(index) {
+                this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+                this.slides.forEach((slide, i) => {
+                    const isActive = i === this.currentSlide;
+                    slide.classList.toggle('active', isActive);
+                    // Delay .visible for animation trigger
+                    if (isActive) {
+                        setTimeout(() => slide.classList.add('visible'), 50);
+                    } else {
+                        slide.classList.remove('visible');
+                    }
+                });
+                this.updateSlideNumber();
+            }
+
+            nextSlide() {
+                if (this.currentSlide < this.slides.length - 1) {
+                    this.showSlide(this.currentSlide + 1);
+                }
+            }
+
+            prevSlide() {
+                if (this.currentSlide > 0) {
+                    this.showSlide(this.currentSlide - 1);
+                }
+            }
+
+            updateSlideNumber() {
+                this.slideNumberEl.textContent = `${this.currentSlide + 1} / ${this.slides.length}`;
+            }
+        }
+
+        /* ===========================================
+           INLINE EDITING
+           =========================================== */
+        class InlineEditor {
+            constructor() {
+                this.isActive = false;
+                this.toggle = document.getElementById('editToggle');
+                this.stage = document.getElementById('deckStage');
+                this.setupEditToggle();
+                this.setupHotzone();
+                this.setupKeyboardShortcut();
+                this.loadFromStorage();
+            }
+
+            setupEditToggle() {
+                this.toggle.addEventListener('click', () => {
+                    this.toggleEditMode();
+                });
+            }
+
+            setupHotzone() {
+                const hotzone = document.querySelector('.edit-hotzone');
+                const toggle = this.toggle;
+                let hideTimeout = null;
+
+                hotzone.addEventListener('mouseenter', () => {
+                    clearTimeout(hideTimeout);
+                    toggle.classList.add('show');
+                });
+
+                hotzone.addEventListener('mouseleave', () => {
+                    hideTimeout = setTimeout(() => {
+                        if (!this.isActive) toggle.classList.remove('show');
+                    }, 400);
+                });
+
+                toggle.addEventListener('mouseenter', () => {
+                    clearTimeout(hideTimeout);
+                });
+
+                toggle.addEventListener('mouseleave', () => {
+                    hideTimeout = setTimeout(() => {
+                        if (!this.isActive) toggle.classList.remove('show');
+                    }, 400);
+                });
+
+                // Direct click on hotzone
+                hotzone.addEventListener('click', () => {
+                    this.toggleEditMode();
+                });
+            }
+
+            setupKeyboardShortcut() {
+                document.addEventListener('keydown', (e) => {
+                    // E key toggles edit mode (skip if already editing text)
+                    if ((e.key === 'e' || e.key === 'E') && !e.target.getAttribute('contenteditable')) {
+                        this.toggleEditMode();
+                    }
+
+                    // Ctrl+S / Cmd+S to save
+                    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                        e.preventDefault();
+                        this.saveToStorage();
+                        this.showSaveConfirmation();
+                    }
+                });
+            }
+
+            toggleEditMode() {
+                this.isActive = !this.isActive;
+                this.toggle.classList.toggle('active', this.isActive);
+
+                const editables = document.querySelectorAll('h1, h2, h3, p, li, td, .statement, .rung-title, .rung-desc, .flow-box');
+                editables.forEach(el => {
+                    el.setAttribute('contenteditable', this.isActive);
+                });
+
+                if (!this.isActive) {
+                    this.saveToStorage();
+                }
+            }
+
+            saveToStorage() {
+                const content = this.stage.innerHTML;
+                localStorage.setItem('presentation-content', content);
+            }
+
+            loadFromStorage() {
+                const saved = localStorage.getItem('presentation-content');
+                if (saved) {
+                    const stage = document.getElementById('deckStage');
+                    stage.innerHTML = saved;
+                    // Re-query slides after DOM update
+                    presentation.slides = document.querySelectorAll('.slide');
+                    presentation.showSlide(presentation.currentSlide);
+                }
+            }
+
+            showSaveConfirmation() {
+                const msg = document.createElement('div');
+                msg.textContent = 'Saved ✓';
+                msg.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    padding: 12px 24px;
+                    background: var(--accent);
+                    color: var(--bg-primary);
+                    font-family: var(--font-mono);
+                    font-size: 16px;
+                    font-weight: 600;
+                    border-radius: 4px;
+                    z-index: 10002;
+                    opacity: 0;
+                    transition: opacity 0.3s ease;
+                `;
+                document.body.appendChild(msg);
+                setTimeout(() => msg.style.opacity = '1', 10);
+                setTimeout(() => {
+                    msg.style.opacity = '0';
+                    setTimeout(() => msg.remove(), 300);
+                }, 2000);
+            }
+        }
+
+        // Initialize
+        const presentation = new SlidePresentation();
+        const editor = new InlineEditor();
+    </script>
+</body>
+</html>
